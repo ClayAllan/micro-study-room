@@ -1,0 +1,10 @@
+.streamlit/secrets.toml
+.env*
+*.log
+*.py[cod]
+__pycache__/
+.venv/
+.pytest_cache/
+progress/
+settings/
+*.pem
