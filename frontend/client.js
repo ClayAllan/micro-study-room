@@ -14,7 +14,7 @@ const device=saved.device||uuid(),state={studioV1:saved.st||{log:{},fav:{},draft
 let pending=saved.pending||[],cursor=saved.cursor||0,historyRows=saved.history||[],remote=[],revision=saved.revision||0,acked=saved.acked||0
 let timer,running=false,again=false,stale=false
 const committed=saved.committed||{}
-const modal=(title,body)=>{$('#content').innerHTML='<h2>'+esc(title)+'</h2>'+body;dock.showModal();dock.scrollTop=0}
+const modal=(title,body)=>{$('#content').innerHTML='<h2 id="dialogTitle">'+esc(title)+'</h2>'+body;dock.showModal();dock.scrollTop=0}
 function status(word,bad=false){statusBtn.textContent=word;statusBtn.dataset.alert=bad}
 function note(s){$('#message').textContent=s}
 function remember(){

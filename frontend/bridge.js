@@ -25,7 +25,7 @@ function rpc(op,payload,key){
 function load(file){
  return new Promise((resolve,reject)=>{
   const el=document.createElement('script')
-  el.src=file+'?v=5';el.onload=resolve;el.onerror=reject;document.body.appendChild(el)
+  el.src=file+'?v=6';el.onload=resolve;el.onerror=reject;document.body.appendChild(el)
  })
 }
 window.addEventListener('message',async e=>{

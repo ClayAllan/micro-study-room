@@ -77,3 +77,29 @@
 @media(any-pointer:coarse),(max-width:650px){
  .touchCue{display:inline}.mouseCue{display:none}
 }
+.roundMap,.endActions,.sheetSummary,.sheetSummary span{display:flex;align-items:center}
+.roundMap{gap:7px;min-height:42px;white-space:nowrap;font-size:.93rem;font-weight:600;line-height:1.25;color:var(--green);padding:6px 12px;background:#fffefa}
+.roundMap span:last-child{font-size:.89rem;font-variant-numeric:tabular-nums;color:var(--sub)}
+.mapIcon{width:6px;height:6px;border:1.5px solid currentColor;border-radius:1px;box-shadow:8px 0,0 8px,8px 8px;margin:0 8px 8px 0}
+.endActions{gap:12px;flex-wrap:wrap}
+.endActions button{min-height:44px}
+.sheetSummary{clear:both;gap:8px 20px;flex-wrap:wrap;margin:18px 0;font-size:.94rem}
+.sheetSummary span{gap:6px;white-space:nowrap}
+.sheetSummary i{width:15px;height:15px;border:1px solid #aebdad;border-radius:4px;background:white}
+.sheetGrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;clear:both;padding:5px;margin:0 -5px}
+.sheetCell{position:relative;min-height:46px;line-height:1;padding:0;font-size:1.06rem;font-variant-numeric:tabular-nums;color:var(--ink)}
+.sheetSummary .answered,.sheetCell.answered{background:#316047;color:white;border-color:#316047}
+.sheetCell.answered:hover{background:#234b36}
+.sheetCell.answered:after{content:"✓";position:absolute;top:4px;right:4px;font-size:11px}
+.sheetSummary .current,.sheetCell[aria-current]{outline:2px solid #b65b25;outline-offset:2px}
+.sheetCell:focus-visible{box-shadow:inset 0 0 0 2px #c8864d}
+.sheetHint{font-size:.9rem;color:var(--sub);margin:16px 0 0}
+@media(min-width:660px){.sheetGrid:has(:nth-child(10)){grid-template-columns:repeat(10,minmax(0,1fr))}}
+@media(max-width:420px){
+ .roundMap{gap:5px;min-height:44px;font-size:.88rem}
+ .sheetGrid{gap:8px}
+ .sheetSummary{font-size:.88rem;justify-content:space-between;gap:6px}
+ .sheetSummary span{gap:4px}
+ .sheetSummary i{width:12px;height:12px}
+}
+@media(max-width:355px){.mapIcon{display:none}.roundMap span:last-child{font-size:.8rem}}

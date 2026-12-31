@@ -337,13 +337,13 @@ function resume(turn=0){
  if(!r)track(x)
  const multi=a.ids.length>1,remaining=a.ids.filter((_,i)=>!a.results[i]).length
  let type=q.type,asm=type==='asm',essay=type==='short'||asm
- let html=`<div class="top fine"><button class="plain" onclick="Studio.home()">暂停并保存</button><span aria-live="polite" aria-atomic="true">${kinds[type]}　${a.i+1} / ${a.ids.length}</span><button id="bFav" aria-pressed="${!!st.fav[q.id]}" onclick="Studio.fav()">${st.fav[q.id]?'★ 已收藏':'☆ 收藏'}</button></div>
+ let html=`<div class="top fine"><button class="plain" onclick="Studio.home()">暂停并保存</button><button class="roundMap" aria-haspopup="dialog" onclick="Studio.sheet()"><span class="mapIcon" aria-hidden="true"></span>答题卡 <span aria-live="polite" aria-atomic="true">${a.i+1}/${a.ids.length}</span></button><button id="bFav" aria-pressed="${!!st.fav[q.id]}" onclick="Studio.fav()">${st.fav[q.id]?'★ 已收藏':'☆ 收藏'}</button></div>
  <div class="slots">${a.ids.map((_,i)=>`<i class="${i===a.i?'now':a.results[i]?'done':''}"></i>`).join('')}</div>
  ${multi?`<div class="deckNav">
  <button class="plain" id="cardPrev" onclick="Studio.move(-1)" ${a.i===0?'disabled':''}>‹ 上一题</button>
  <span class="fine"><span class="touchCue">左右滑动切题</span><span class="mouseCue">已答 ${a.ids.length-remaining} / ${a.ids.length}</span></span>
  <button class="plain" id="cardNext" onclick="Studio.move(1)" ${a.i===a.ids.length-1?'disabled':''}>下一题 ›</button></div>`:''}
- <section class="work" id="questionCard"><div class="eyebrow"><i></i>${q.id}　·　第 ${q.ch} 章　${chapters[q.ch]}</div>
+ <section class="work" id="questionCard"><div class="eyebrow"><i></i>${q.id} · ${kinds[type]} · 第 ${q.ch} 章 ${chapters[q.ch]}</div>
  <h2 class="question">${q.options?rich(q.stem):esc(q.title)}</h2>
  ${q.options?signalPlot(q.id):'<p class="ans">'+esc(q.stem)+'</p>'}`
  if(q.options)html+=order.map((n,i)=>`<button class="opt ${open&&q.answer===n?'yes':open&&x.pick===n?'no':''}" ${open?'disabled':''} onclick="Studio.choose(${n})"><b>${type==='judge'?(i?'×':'✓'):'ABCD'[i]}</b><span>${rich(q.options[n])}</span>${open&&q.answer===n?'✓':x.pick===n?'×':''}</button>`).join('')
@@ -367,7 +367,7 @@ function resume(turn=0){
  if(essay&&!r)html+=`<h3>对照自己的答案，勾出已经写到的要点</h3>${q.points.map((v,i)=>`<label class="rubric"><input type="checkbox" ${x.ticks?.[i]?'checked':''} onchange="Studio.tick(${i},this.checked)">${esc(v)}</label>`).join('')}`
  html+=`<div class="solution"><h3>${essay?'参考解法':'解析'}</h3>${ref(q)}${evidence(q)}</div>`
  if(!r)html+=`<div class="row"><button class="go" id="bSelf" onclick="Studio.self()">记录自评</button><button onclick="Studio.self(true)">还要重练</button></div><small>全部勾选才计通过，提前看提示或参考解会保留在待重练。</small>`
- else html+=`<button class="go" id="bNext" onclick="Studio.next()">${!remaining?'看本轮记录':a.i+1<a.ids.length&&!a.results[a.i+1]?'下一题':'继续未答题'} ${ic('go')}</button>`
+ else html+=`<div class="endActions"><button class="go" id="bNext" onclick="Studio.next()">${!remaining?'看本轮记录':a.i+1<a.ids.length&&!a.results[a.i+1]?'下一题':'继续未答题'} ${ic('go')}</button>${multi?'<button class="plain" aria-haspopup="dialog" onclick="Studio.sheet()">答题卡</button>':''}</div>`
  }
  html+=`</section><div class="top fine"><button class="plain" onclick="Studio.reading()">${ic('book')} 查阅出处</button><span>${q.options?'同学题库（校订） · '+q.id:'自习室原创'}　${!open?'提交前查阅会安排重练':''}</span></div>`
  draw('round',html)
@@ -429,6 +429,32 @@ function submit(){
 }
 function tick(i,v){(work().ticks??=[false,false,false])[i]=v;save()}
 function self(redo=false){commit(!redo&&cur().points.every((_,i)=>work().ticks?.[i]))}
+function sheet(){
+ if(stale||dock.open||fs.view!=='round'||!live())return
+ const a=st.round,done=a.ids.filter((_,i)=>a.results[i]).length
+ const skipped=a.results.filter(r=>r?.skip).length
+ const cells=a.ids.map((id,i)=>{
+  const answered=!!a.results[i],current=i===a.i
+  const label=`第 ${i+1} 题，${kinds[by.get(id).type]}，${answered?'已答':'未答'}${current?'，当前题':''}`
+  return `<button type="button" data-index="${i}" aria-label="${label}" class="sheetCell${answered?' answered':''}"${current?' aria-current="step"':''}>${i+1}</button>`
+ }).join('')
+ modal('本轮答题卡',`<div class="sheetSummary">
+  <span><i class="answered"></i>已答 <b>${done}</b></span>
+  <span><i></i>未答 <b>${a.ids.length-done}</b></span>
+  <span><i class="current"></i>当前 <b>${a.i+1}</b></span>
+ </div><div class="sheetGrid">${cells}</div>
+ <p class="sheetHint">点题号跳转，未提交的草稿算未答。${skipped?'本轮有 '+skipped+' 题先看了解析，已计入已答。':''}</p>`)
+ const grid=$('.sheetGrid')
+ grid.onclick=e=>{
+  const cell=e.target.closest('.sheetCell')
+  if(!cell||stale||a!==st.round)return
+  dock.close()
+  move(Number(cell.dataset.index)-a.i)
+ }
+ const activeCell=grid.querySelector('[aria-current]')
+ activeCell.focus({preventScroll:true})
+ activeCell.scrollIntoView({block:'nearest'})
+}
 function move(delta){
  const a=st.round
  if(stale||dock.open||fs.view!=='round'||!live()||!delta)return
@@ -510,5 +536,5 @@ function more(){
  else{let i=a.indexOf(last.at(-1));if(i>=0&&i<a.length-1)a=a.slice(i+1)}
  launch(a.slice(0,f.n))
 }
-return {move,leave,previous,home,filter,set,search,start,resume,info,tools,input,enter,fav,hint,reading,help,run,choose,reveal,submit,tick,self,next,retry,more}
+return {sheet,move,leave,previous,home,filter,set,search,start,resume,info,tools,input,enter,fav,hint,reading,help,run,choose,reveal,submit,tick,self,next,retry,more}
 })()
