@@ -1,6 +1,11 @@
 *{box-sizing:border-box}
 :root{--ink:#24392e;--line:#d8dcd0;--green:#285339;--sub:#5d695e;--rust:#9b4a25;font:16px/1.65 system-ui,"Microsoft YaHei",sans-serif;color:var(--ink);background:#f7f6f0}
-body{margin:0}header{background:#fffef9;border-bottom:1px solid var(--line)}
+body{margin:0}
+/* Streamlit sets scrolling=no on the component frame. Scroll inside it. */
+#roomScroll{height:100vh;height:100dvh;overflow:auto;overscroll-behavior-y:contain}
+#roomScroll:focus-visible{outline:2px solid var(--green);outline-offset:-2px}
+dialog{overflow:auto;overscroll-behavior:contain}
+header{background:#fffef9;border-bottom:1px solid var(--line)}
 nav,main{width:min(896px,93%);margin:auto}nav,.top,.row,.hero,.heroStats,.tabs{display:flex;align-items:center;justify-content:space-between;gap:12px}nav{height:74px;gap:34px}.row{justify-content:flex-start;flex-wrap:wrap}
 button,input,select,textarea{font:inherit;color:inherit;border:1px solid #cbd2c6;background:white;border-radius:10px;padding:.55rem .95rem;max-width:100%}
 select{appearance:none;background:linear-gradient(45deg,transparent 50%,#536753 50%) calc(100% - 16px) 52% / 6px 6px no-repeat,linear-gradient(135deg,#536753 50%,transparent 50%) calc(100% - 10px) 52% / 6px 6px no-repeat,#fff}.bankFilters select{padding-right:25px!important}

@@ -153,7 +153,7 @@ setInterval(()=>{if(!document.hidden&&access)sync()},peer?55000:30000)
 function mount(body,view){
  $('#focus').innerHTML=body
  for(let b of document.querySelectorAll('.tabs button'))b.classList.toggle('active',b.id===(view==='history'?'history':store.filter.scope==='wrong'?'errors':'practice'))
- window.scrollTo(0,0);setRemote()
+ $('#roomScroll').scrollTo(0,0);setRemote()
 }
 function welcome(done,wrong,due){
  return `<div class="hero"><div class="intro"><div class="eyebrow"><i></i>微机原理与接口技术</div><h1>今天练哪一章？</h1>
