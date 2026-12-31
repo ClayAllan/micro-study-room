@@ -37,7 +37,13 @@ function takeSnapshot(){
  let a=store.round
  if(!a)return null
  let key=a.ids[a.i]
- return {round:{...a,results:a.results.map((r,i)=>i===a.i?r:{solo:r.solo})},draft:store.draft[key]||null}
+ // Swiping allows gaps before completed answers. Keep them explicit across JSON round trips.
+ const shot={round:{...a,results:Array.from(a.results,r=>r??null)},draft:store.draft[key]||null}
+ if(new TextEncoder().encode(JSON.stringify(shot)).length>58000){
+  // Keep the current work intact. Previous long answers are still in the attempt log.
+  shot.round.results=shot.round.results.map((r,i)=>i===a.i||!r?.v?.length?r:{...r,v:[],ran:false,omitted:true})
+ }
+ return shot
 }
 let lastShot=JSON.stringify(takeSnapshot())
 function enqueue(kind,data){

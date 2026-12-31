@@ -84,7 +84,7 @@ def _event(e, options):
 def _work(item, count, completed):
     flags = ("ran", "viewOld", "open", "help", "skip")
     if completed:
-        flags += ("solo", "ok")
+        flags += ("solo", "ok", "omitted")
     _fields(item, ("v",), flags + ("start", "elapsed", "pick", "ticks"))
     _answers(item["v"])
     _require(all(type(item[k]) is bool for k in flags if k in item))
@@ -107,12 +107,14 @@ def _snapshot(shot, options):
         _require(type(order) is list and len(order) == options[k] and all(map(_num, order)))
         _require(sorted(order) == list(range(options[k])))
     results = a["results"]
-    _require(type(results) is list and i <= len(results) <= i+1)
-    for prior in results[:i]:
-        _fields(prior, ("solo",))
-        _require(type(prior["solo"]) is bool)
-    if len(results) > i:
-        _work(results[i], options[ids[i]], True)
+    _require(type(results) is list and len(results) <= len(ids))
+    for index, result in enumerate(results):
+        if result is None:
+            continue  # A skipped card is neither a mistake nor a submission.
+        if type(result) is dict and result.keys() == {"solo"}:
+            _require(type(result["solo"]) is bool)  # Legacy compact snapshot.
+        else:
+            _work(result, options[ids[index]], True)
     if shot["draft"] is not None:
         _work(shot["draft"], options[ids[i]], False)
     _require(len(_encode(shot)) <= 60000)

@@ -66,3 +66,14 @@
  .studio .indexBank button{min-height:46px}
  .studio .row input#bSearch{min-width:0;flex:1 1 120px}
 }
+#roomScroll:has(.deckNav){overflow-x:hidden}
+.studio .slots:has(+.deckNav){margin:9px 0 3px}
+.deckNav{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.deckNav button.plain{min-height:44px;font-size:.93rem;padding:6px 7px;white-space:nowrap}
+.deckNav button:disabled{opacity:.4;cursor:default}
+.deckNav .fine{font-size:.83rem;text-align:center}
+.deckNav+#questionCard{margin-top:4px}
+.touchCue{display:none}
+@media(any-pointer:coarse),(max-width:650px){
+ .touchCue{display:inline}.mouseCue{display:none}
+}

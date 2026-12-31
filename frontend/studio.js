@@ -331,19 +331,25 @@ function report(q,src){
  return `<details class="sample" ${i===idx?'open':''}><summary>${ok?'✓':'×'} 用例 ${i+1}　${x.error?'执行中止':codeHex(x.out)}</summary>${testInfo(t)}<p>期望 R0 = ${codeHex(t.out)}${x.error?'　'+esc(x.error):'　·　执行 '+x.steps+' 步'}</p></details>`
  }).join('')+(steps.length?`<details><summary>用例 ${Math.max(idx,0)+1} · 指令执行前的寄存器</summary><div class="trace">行号    R0        R1        R2        R3\n${steps.map(([ln,...r])=>String(ln).padStart(3)+'   '+r.map(n=>hex(n,8)).join('  ')).join('\n')}</div></details>`:'')
 }
-function resume(){
+function resume(turn=0){
  if(!live())return home()
- let a=st.round,q=cur(),r=a.results[a.i],x=r||work(),open=x.open||r,order=a.orders[q.id]??=(q.type==='single'?rnd([0,1,2,3]):q.options?[0,1]:[])
+ let a=st.round,q=cur(),r=a.results[a.i],x=r?(r.v?r:{...r,v:[],omitted:true}):work(),open=x.open||r,order=a.orders[q.id]??=(q.type==='single'?rnd([0,1,2,3]):q.options?[0,1]:[])
  if(!r)track(x)
+ const multi=a.ids.length>1,remaining=a.ids.filter((_,i)=>!a.results[i]).length
  let type=q.type,asm=type==='asm',essay=type==='short'||asm
- let html=`<div class="top fine"><button class="plain" onclick="Studio.home()">暂停并保存</button><span>${kinds[type]}　${a.i+1} / ${a.ids.length}</span><button id="bFav" aria-pressed="${!!st.fav[q.id]}" onclick="Studio.fav()">${st.fav[q.id]?'★ 已收藏':'☆ 收藏'}</button></div>
- <div class="slots">${a.ids.map((_,i)=>`<i class="${i<a.i?'done':i===a.i?'now':''}"></i>`).join('')}</div>
- <section class="work"><div class="eyebrow"><i></i>${q.id}　·　第 ${q.ch} 章　${chapters[q.ch]}</div>
+ let html=`<div class="top fine"><button class="plain" onclick="Studio.home()">暂停并保存</button><span aria-live="polite" aria-atomic="true">${kinds[type]}　${a.i+1} / ${a.ids.length}</span><button id="bFav" aria-pressed="${!!st.fav[q.id]}" onclick="Studio.fav()">${st.fav[q.id]?'★ 已收藏':'☆ 收藏'}</button></div>
+ <div class="slots">${a.ids.map((_,i)=>`<i class="${i===a.i?'now':a.results[i]?'done':''}"></i>`).join('')}</div>
+ ${multi?`<div class="deckNav">
+ <button class="plain" id="cardPrev" onclick="Studio.move(-1)" ${a.i===0?'disabled':''}>‹ 上一题</button>
+ <span class="fine"><span class="touchCue">左右滑动切题</span><span class="mouseCue">已答 ${a.ids.length-remaining} / ${a.ids.length}</span></span>
+ <button class="plain" id="cardNext" onclick="Studio.move(1)" ${a.i===a.ids.length-1?'disabled':''}>下一题 ›</button></div>`:''}
+ <section class="work" id="questionCard"><div class="eyebrow"><i></i>${q.id}　·　第 ${q.ch} 章　${chapters[q.ch]}</div>
  <h2 class="question">${q.options?rich(q.stem):esc(q.title)}</h2>
  ${q.options?signalPlot(q.id):'<p class="ans">'+esc(q.stem)+'</p>'}`
  if(q.options)html+=order.map((n,i)=>`<button class="opt ${open&&q.answer===n?'yes':open&&x.pick===n?'no':''}" ${open?'disabled':''} onclick="Studio.choose(${n})"><b>${type==='judge'?(i?'×':'✓'):'ABCD'[i]}</b><span>${rich(q.options[n])}</span>${open&&q.answer===n?'✓':x.pick===n?'×':''}</button>`).join('')
- if(type==='fill')html+='<div class="blanks">'+q.fields.map((field,i)=>`<label>${esc(field.label)}<input class="field" autocorrect="off" autocapitalize="off" maxlength="96" id="blank${i}" autocomplete="off" value="${esc(x.v[i])}" ${open?'readonly':''} oninput="Studio.input(${i},this.value)" onkeydown="if(event.key==='Enter'&&!event.isComposing)Studio.enter(${i})">${open?`<small class="${fieldOK(x.v[i],field)?'good':'bad'}">${fieldOK(x.v[i],field)?'✓ 正确':'参考　'+esc(field.accept[0])}</small>`:''}</label>`).join('')+'</div>'
- if(essay){
+ if(x.omitted)html+='<p class="memo">这道题已提交。原作答可在学情记录中查看。</p>'
+ if(type==='fill'&&!x.omitted)html+='<div class="blanks">'+q.fields.map((field,i)=>`<label>${esc(field.label)}<input class="field" autocorrect="off" autocapitalize="off" maxlength="96" id="blank${i}" autocomplete="off" value="${esc(x.v[i])}" ${open?'readonly':''} oninput="Studio.input(${i},this.value)" onkeydown="if(event.key==='Enter'&&!event.isComposing)Studio.enter(${i})">${open?`<small class="${fieldOK(x.v[i],field)?'good':'bad'}">${fieldOK(x.v[i],field)?'✓ 正确':'参考　'+esc(field.accept[0])}</small>`:''}</label>`).join('')+'</div>'
+ if(essay&&!x.omitted){
  if(!open&&st.log[q.id]?.answer?.[0]&&!x.ran)html+=x.viewOld?'<details open><summary>上次提交的草稿</summary><pre>'+esc(st.log[q.id].answer[0])+'</pre></details>':'<button class="plain" onclick="Studio.previous()">看上次提交的草稿（计作提示）</button>'
  if(asm)html+=`<details><summary>输入样例与预期结果</summary>${testInfo(q.tests[0])}<p>期望 R0 = ${codeHex(q.tests[0].out)}</p></details>`
  html+=`<textarea id="bText" autocorrect="off" autocapitalize="off" maxlength="${asm?6000:4000}" spellcheck="false" aria-label="我的${kinds[type]}作答" rows="${asm?10:6}" ${open?'readonly':''} placeholder="${asm?'在这里写汇编，结尾用 BX LR':'先合上笔记，用自己的话写出要点。'}" oninput="Studio.input(0,this.value)">${esc(x.v[0])}</textarea>`
@@ -361,11 +367,12 @@ function resume(){
  if(essay&&!r)html+=`<h3>对照自己的答案，勾出已经写到的要点</h3>${q.points.map((v,i)=>`<label class="rubric"><input type="checkbox" ${x.ticks?.[i]?'checked':''} onchange="Studio.tick(${i},this.checked)">${esc(v)}</label>`).join('')}`
  html+=`<div class="solution"><h3>${essay?'参考解法':'解析'}</h3>${ref(q)}${evidence(q)}</div>`
  if(!r)html+=`<div class="row"><button class="go" id="bSelf" onclick="Studio.self()">记录自评</button><button onclick="Studio.self(true)">还要重练</button></div><small>全部勾选才计通过，提前看提示或参考解会保留在待重练。</small>`
- else html+=`<button class="go" id="bNext" onclick="Studio.next()">${a.i+1<a.ids.length?'下一题':'看本轮记录'} ${ic('go')}</button>`
+ else html+=`<button class="go" id="bNext" onclick="Studio.next()">${!remaining?'看本轮记录':a.i+1<a.ids.length&&!a.results[a.i+1]?'下一题':'继续未答题'} ${ic('go')}</button>`
  }
  html+=`</section><div class="top fine"><button class="plain" onclick="Studio.reading()">${ic('book')} 查阅出处</button><span>${q.options?'同学题库（校订） · '+q.id:'自习室原创'}　${!open?'提交前查阅会安排重练':''}</span></div>`
  draw('round',html)
- if(open)present($('.verdict,.rubric'))
+ if(turn)animateCard(turn)
+ else if(open)present($('.verdict,.rubric'))
 }
 function present(el){
  if(!el)return
@@ -422,10 +429,75 @@ function submit(){
 }
 function tick(i,v){(work().ticks??=[false,false,false])[i]=v;save()}
 function self(redo=false){commit(!redo&&cur().points.every((_,i)=>work().ticks?.[i]))}
+function move(delta){
+ const a=st.round
+ if(stale||dock.open||fs.view!=='round'||!live()||!delta)return
+ const target=a.i+delta
+ if(target<0||target>=a.ids.length)return
+ pauseClock()
+ a.i=target
+ resume(Math.sign(delta))
+}
+const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches
+function animateCard(direction){
+ const card=$('#questionCard')
+ if(!reduced()&&card?.animate)card.animate([
+  {transform:'translateX('+direction*72+'%)',opacity:.55},
+  {transform:'none',opacity:1}
+ ],{duration:210,easing:'cubic-bezier(.18,.76,.3,1)'})
+}
+// Claim a gesture only after its direction is clear. Native scrolling and text selection take priority.
+const surface=$('#focus')
+let drag=null
+function release(){
+ if(!drag)return
+ const {card,dx}=drag
+ drag=null
+ card.style.transform=''
+ if(dx&&!reduced()&&card.animate)card.animate([{transform:'translateX('+dx+'px)'},{transform:'none'}],{duration:145,easing:'ease-out'})
+}
+surface.addEventListener('touchstart',e=>{
+ release()
+ const card=$('#questionCard'),t=e.touches[0]
+ if(stale||dock.open||!card||!$('.deckNav')||e.touches.length!==1||!window.getSelection()?.isCollapsed)return
+ if(e.target.closest('textarea,input,select,label,pre,.trace,code[contenteditable],a,summary,[contenteditable=true]'))return
+ if(t.clientX<20||t.clientX>innerWidth-20)return
+ drag={card,x:t.clientX,y:t.clientY,dx:0,start:performance.now(),locked:false}
+},{passive:true})
+surface.addEventListener('touchmove',e=>{
+ if(!drag)return
+ if(e.touches.length!==1||!drag.card.isConnected||!e.cancelable)return release()
+ const t=e.touches[0],x=t.clientX-drag.x,y=t.clientY-drag.y
+ if(!drag.locked){
+  if(Math.max(Math.abs(x),Math.abs(y))<10)return
+  if(Math.abs(x)<Math.abs(y)*1.5||!window.getSelection()?.isCollapsed)return release()
+  drag.locked=true
+ }
+ e.preventDefault()
+ const a=st.round,edge=x>0?a.i===0:a.i===a.ids.length-1
+ drag.dx=x*(edge ? .13 : .78)
+ if(!reduced())drag.card.style.transform='translateX('+drag.dx+'px)'
+},{passive:false})
+surface.addEventListener('touchcancel',release,{passive:true})
+surface.addEventListener('touchend',e=>{
+ if(!drag?.locked||!drag.card.isConnected||stale||dock.open||e.touches.length)return release()
+ if(e.cancelable)e.preventDefault()
+ const t=e.changedTouches[0],x=t.clientX-drag.x,y=t.clientY-drag.y
+ const limit=Math.min(86,Math.max(46,drag.card.clientWidth*.19))
+ const fast=performance.now()-drag.start<270&&Math.abs(x)>=38
+ if(Math.abs(x)<1.35*Math.abs(y)||(!fast&&Math.abs(x)<limit))return release()
+ const delta=x<0?1:-1,target=st.round.i+delta
+ if(target<0||target>=st.round.ids.length)return release()
+ drag=null
+ move(delta)
+},{passive:false})
 function next(){
  const a=st.round
  if(!a.results[a.i])return
- if(++a.i<a.ids.length)return resume()
+ for(let step=1;step<a.ids.length;step++){
+  const target=(a.i+step)%a.ids.length
+  if(!a.results[target])return move(target-a.i)
+ }
  const retry=a.ids.filter((id,i)=>!a.results[i].solo)
  st.lastIds=a.ids.slice();st.round=null;st.lastRetry=retry
  draw('studio',`<div class="eyebrow"><i></i>本轮记录</div><h1>独立通过 ${a.ids.length-retry.length} / ${a.ids.length}</h1><section class="work">${a.ids.map((id,i)=>`<div class="recap"><b>${id}</b><span>${esc(by.get(id).title||text(by.get(id).stem))}</span><small>${a.results[i].solo?'通过':'待重练'}</small></div>`).join('')}<div class="row">${retry.length?'<button id="bRetry" class="go" onclick="Studio.retry()">重练这几题</button>':'<button id="bMore" class="go" onclick="Studio.more()">再练一轮</button>'}<button onclick="Studio.home()">返回题库</button></div></section>`)
@@ -438,5 +510,5 @@ function more(){
  else{let i=a.indexOf(last.at(-1));if(i>=0&&i<a.length-1)a=a.slice(i+1)}
  launch(a.slice(0,f.n))
 }
-return {leave,previous,home,filter,set,search,start,resume,info,tools,input,enter,fav,hint,reading,help,run,choose,reveal,submit,tick,self,next,retry,more}
+return {move,leave,previous,home,filter,set,search,start,resume,info,tools,input,enter,fav,hint,reading,help,run,choose,reveal,submit,tick,self,next,retry,more}
 })()

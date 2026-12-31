@@ -154,6 +154,22 @@ class Tests(unittest.TestCase):
         self.assertEqual(store.sync(msg(fav, since=20))["events"][0]["value"], True)
         self.assertFalse(store.export(20))
 
+    def test_swipe_round_preserves_gaps_and_completed_cards(self):
+        store = MemoryStore(BANK)
+        snap = shot()
+        snap["round"].update(i=0, results=[None, dict(v=["done"], solo=True, ok=True)])
+        snap["draft"] = dict(v=[], elapsed=2300)
+        store.sync(msg(revision=1, shot=snap))
+        other = store.sync(msg(device=str(uuid.uuid4())))
+        self.assertEqual(other["others"][0]["round"], snap["round"])
+        self.assertEqual(other["others"][0]["draft"], snap["draft"])
+        self.assertEqual(other["events"], [])
+        for bad in ([None, None, None], [None, {"v": []}],
+                    [None, {"solo": True, "v": [], "pick": 0}], [False]):
+            snap["round"]["results"] = bad
+            with self.assertRaises(ValueError):
+                store.sync(msg(revision=2, shot=snap))
+
     def test_input_validation_precedes_writes(self):
         store = MemoryStore(BANK)
         bad = shot()
