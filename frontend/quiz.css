@@ -59,3 +59,10 @@
  #focus:has(.studio){padding-top:15px}.studio .opt{padding:10px;gap:9px}.studio .slots{gap:3px}
  #focus .studio section.work h2.question{font-size:19px}
 }
+.verdict,.rubric,.memo,#notice,#testLog,.solution{scroll-margin-block:16px}
+@media(max-width:650px){
+ .studio .blanks input,.studio #bText[rows],.studio .bankFilters select{font-size:16px}
+ .studio .controls button,.studio .row button,.studio .rubric{min-height:44px}
+ .studio .indexBank button{min-height:46px}
+ .studio .row input#bSearch{min-width:0;flex:1 1 120px}
+}

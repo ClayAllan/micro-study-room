@@ -85,11 +85,12 @@ def _work(item, count, completed):
     flags = ("ran", "viewOld", "open", "help", "skip")
     if completed:
         flags += ("solo", "ok")
-    _fields(item, ("v",), flags + ("start", "pick", "ticks"))
+    _fields(item, ("v",), flags + ("start", "elapsed", "pick", "ticks"))
     _answers(item["v"])
     _require(all(type(item[k]) is bool for k in flags if k in item))
     _require(not completed or "solo" in item)
     _require("start" not in item or _num(item["start"]))
+    _require("elapsed" not in item or _num(item["elapsed"]))
     _require("pick" not in item or (_num(item["pick"]) and item["pick"] < count))
     _ticks(item.get("ticks", []))
 

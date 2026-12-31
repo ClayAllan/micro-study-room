@@ -193,8 +193,8 @@ const text=s=>s.replace(/<\/?(strong|code|sup|sub)>/gi,'').replaceAll('&lt;','<'
 const tidy=s=>String(s??'').normalize('NFKC').trim().toUpperCase().replace(/[−–]/g,'-').replace(/\s+/g,' ')
 const live=()=>st.round&&st.round.ids.every(id=>by.has(id))&&st.round.ids[st.round.i]
 if(st.round&&!live())st.round=null
-const modes={all:'全部',fresh:'未做',wrong:'待重练',due:'到期',fav:'收藏',trap:'易错专项'}
-const fit=(q,s)=>s==='all'||s==='fresh'&&!st.log[q.id]||s==='wrong'&&st.log[q.id]?.redo||s==='due'&&st.log[q.id]?.due<=Date.now()||s==='fav'&&st.fav[q.id]||s==='trap'&&q.tag==='trap'
+const modes={all:'全部',fresh:'未做',done:'已练',wrong:'待重练',due:'到期',fav:'收藏',trap:'易错专项'}
+const fit=(q,s)=>s==='all'||s==='fresh'&&!st.log[q.id]||s==='done'&&!!st.log[q.id]||s==='wrong'&&st.log[q.id]?.redo||s==='due'&&st.log[q.id]?.due<=Date.now()||s==='fav'&&st.fav[q.id]||s==='trap'&&q.tag==='trap'
 const pool=()=>items.filter(q=>(f.type==='all'||q.type===f.type)&&(!+f.ch||q.ch===+f.ch)&&fit(q,f.scope)&&tidy(q.id+' '+(q.title||'')+' '+text(q.stem)).includes(tidy(f.word)))
 const count=s=>items.filter(q=>fit(q,s)).length
 const key=()=>st.round.ids[st.round.i],cur=()=>by.get(key()),work=()=>st.draft[key()]??={v:[],help:false}
@@ -206,7 +206,26 @@ function draw(view,body){
 function filter(type='all',ch=0,scope='all'){
  Object.assign(f,{type,ch,scope,word:''});home()
 }
+// Only count time spent on the unfinished question in a visible tab.
+let active=null,started=0
+function pauseClock(){
+ if(!active)return false
+ active.elapsed=(active.elapsed||0)+Math.max(0,Date.now()-started)
+ active=null
+ return true
+}
+function track(x){
+ if(active===x||document.hidden)return
+ pauseClock();active=x;started=Date.now()
+}
+function leave(){if(!stale&&pauseClock())save()}
+window.addEventListener('pagehide',leave)
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)leave()
+ else if(!stale&&fs.view==='round'&&live()&&!st.round.results[st.round.i])track(work())
+})
 function home(){
+ pauseClock()
  let done=items.length-count('fresh'),wrong=count('wrong'),due=count('due')
  draw('studio',`${welcome(done,wrong,due)}
  ${live()?`<button id="resumeRound" class="continue" onclick="Studio.resume()">继续${kinds[cur().type]}　${key()}　·　第 ${st.round.i+1} / ${st.round.ids.length} 题</button>`:''}
@@ -230,12 +249,24 @@ function updateList(){
  $('#bStart').textContent=arr.length?'开始练习 · '+Math.min(f.n,arr.length)+' 题':'暂无匹配题'
  $('#bList').innerHTML=arr.length?`<details ${f.word||f.scope!=='all'?'open':''}><summary>选一道开始</summary><div class="indexBank">${arr.map(q=>`<button onclick="Studio.start('${q.id}')"><small>${q.id} · ${kinds[q.type]}</small><span>${esc(q.title||text(q.stem))}</span><em>${st.fav[q.id]?'★ ':''}${st.draft[q.id]?'草稿':st.log[q.id]?.redo?'待重练':st.log[q.id]?'已练':''}</em></button>`).join('')}</div></details>`:'<p class="fine">可切到混合题型或清除筛选。</p><button onclick="Studio.filter()">清除筛选</button>'
 }
-function set(k,v){f[k]=v;home()}
+function set(k,v){
+ f[k]=v
+ if(k==='type')for(const b of document.querySelectorAll('.kindTabs button'))b.setAttribute('aria-pressed',String(b.dataset.type===v))
+ if(k==='scope'){
+  $('#errors').classList.toggle('active',v==='wrong')
+  $('#practice').classList.toggle('active',v!=='wrong')
+ }
+ save()
+ if(k==='n'){
+  const count=pool().length
+  $('#bStart').textContent=count?'开始练习 · '+Math.min(f.n,count)+' 题':'暂无匹配题'
+ }else if(k!=='random')updateList()
+}
 function search(v){
  f.word=v
  if(by.has(tidy(v))&&!pool().length){
    let q=by.get(tidy(v));Object.assign(f,{type:q.type,scope:'all',ch:0})
-   home();$('#bSearch').focus();return
+   refreshView(home);$('#bSearch').focus({preventScroll:true});return
  }
  save();updateList()
 }
@@ -303,7 +334,7 @@ function report(q,src){
 function resume(){
  if(!live())return home()
  let a=st.round,q=cur(),r=a.results[a.i],x=r||work(),open=x.open||r,order=a.orders[q.id]??=(q.type==='single'?rnd([0,1,2,3]):q.options?[0,1]:[])
- if(!r)x.start??=Date.now()
+ if(!r)track(x)
  let type=q.type,asm=type==='asm',essay=type==='short'||asm
  let html=`<div class="top fine"><button class="plain" onclick="Studio.home()">暂停并保存</button><span>${kinds[type]}　${a.i+1} / ${a.ids.length}</span><button id="bFav" aria-pressed="${!!st.fav[q.id]}" onclick="Studio.fav()">${st.fav[q.id]?'★ 已收藏':'☆ 收藏'}</button></div>
  <div class="slots">${a.ids.map((_,i)=>`<i class="${i<a.i?'done':i===a.i?'now':''}"></i>`).join('')}</div>
@@ -311,11 +342,11 @@ function resume(){
  <h2 class="question">${q.options?rich(q.stem):esc(q.title)}</h2>
  ${q.options?signalPlot(q.id):'<p class="ans">'+esc(q.stem)+'</p>'}`
  if(q.options)html+=order.map((n,i)=>`<button class="opt ${open&&q.answer===n?'yes':open&&x.pick===n?'no':''}" ${open?'disabled':''} onclick="Studio.choose(${n})"><b>${type==='judge'?(i?'×':'✓'):'ABCD'[i]}</b><span>${rich(q.options[n])}</span>${open&&q.answer===n?'✓':x.pick===n?'×':''}</button>`).join('')
- if(type==='fill')html+='<div class="blanks">'+q.fields.map((field,i)=>`<label>${esc(field.label)}<input class="field" maxlength="96" id="blank${i}" autocomplete="off" value="${esc(x.v[i])}" ${open?'readonly':''} oninput="Studio.input(${i},this.value)" onkeydown="if(event.key==='Enter'&&!event.isComposing)Studio.enter(${i})">${open?`<small class="${fieldOK(x.v[i],field)?'good':'bad'}">${fieldOK(x.v[i],field)?'✓ 正确':'参考　'+esc(field.accept[0])}</small>`:''}</label>`).join('')+'</div>'
+ if(type==='fill')html+='<div class="blanks">'+q.fields.map((field,i)=>`<label>${esc(field.label)}<input class="field" autocorrect="off" autocapitalize="off" maxlength="96" id="blank${i}" autocomplete="off" value="${esc(x.v[i])}" ${open?'readonly':''} oninput="Studio.input(${i},this.value)" onkeydown="if(event.key==='Enter'&&!event.isComposing)Studio.enter(${i})">${open?`<small class="${fieldOK(x.v[i],field)?'good':'bad'}">${fieldOK(x.v[i],field)?'✓ 正确':'参考　'+esc(field.accept[0])}</small>`:''}</label>`).join('')+'</div>'
  if(essay){
  if(!open&&st.log[q.id]?.answer?.[0]&&!x.ran)html+=x.viewOld?'<details open><summary>上次提交的草稿</summary><pre>'+esc(st.log[q.id].answer[0])+'</pre></details>':'<button class="plain" onclick="Studio.previous()">看上次提交的草稿（计作提示）</button>'
  if(asm)html+=`<details><summary>输入样例与预期结果</summary>${testInfo(q.tests[0])}<p>期望 R0 = ${codeHex(q.tests[0].out)}</p></details>`
- html+=`<textarea id="bText" maxlength="${asm?6000:4000}" spellcheck="false" aria-label="我的${kinds[type]}作答" rows="${asm?10:6}" ${open?'readonly':''} placeholder="${asm?'在这里写汇编，结尾用 BX LR':'先合上笔记，用自己的话写出要点。'}" oninput="Studio.input(0,this.value)">${esc(x.v[0])}</textarea>`
+ html+=`<textarea id="bText" autocorrect="off" autocapitalize="off" maxlength="${asm?6000:4000}" spellcheck="false" aria-label="我的${kinds[type]}作答" rows="${asm?10:6}" ${open?'readonly':''} placeholder="${asm?'在这里写汇编，结尾用 BX LR':'先合上笔记，用自己的话写出要点。'}" oninput="Studio.input(0,this.value)">${esc(x.v[0])}</textarea>`
  if(asm)html+=`<div class="top"><button class="plain" onclick="Studio.tools()">支持的指令与限制</button><small>逻辑模拟 · 非完整汇编器</small></div><div id="testLog" aria-live="polite">${x.ran?report(q,x.v[0]):''}</div>`
  }
  html+='<div id="notice" role="status" class="bad"></div>'
@@ -334,7 +365,12 @@ function resume(){
  }
  html+=`</section><div class="top fine"><button class="plain" onclick="Studio.reading()">${ic('book')} 查阅出处</button><span>${q.options?'同学题库（校订） · '+q.id:'自习室原创'}　${!open?'提交前查阅会安排重练':''}</span></div>`
  draw('round',html)
- if(open)$('#bNext,.verdict,.rubric')?.scrollIntoView({block:'nearest'})
+ if(open)present($('.verdict,.rubric'))
+}
+function present(el){
+ if(!el)return
+ const view=$('#roomScroll'),r=el.getBoundingClientRect()
+ if(r.top<0||r.top>view.clientHeight*.55||r.bottom>view.clientHeight)el.scrollIntoView({block:'start'})
 }
 function input(i,v){
  const x=work();while(x.v.length<=i)x.v.push('');x.v[i]=v;x.ran=false;save()
@@ -344,24 +380,23 @@ function input(i,v){
 function enter(i){let n=$('#blank'+(i+1));if(n)n.focus();else if($('#bCommit'))submit()}
 function fav(){st.fav[key()]=!st.fav[key()];enqueue('favorite',{qid:key(),value:st.fav[key()]});save();$('#bFav').textContent=st.fav[key()]?'★ 已收藏':'☆ 收藏';$('#bFav').setAttribute('aria-pressed',String(st.fav[key()]))}
 function previous(){work().viewOld=true;hint()}
-function hint(){work().help=true;resume()}
+function hint(){work().help=true;resume();present($('.memo'))}
 function reading(){help();modal('复习出处','<p>'+esc(cur().audit.ref)+'</p><p>请用电脑上的原版自习室查看原文。已使用提示的题会安排重练。</p>')}
 function help(){if(fs.view==='round'&&live()&&!st.round.results[st.round.i]&&!work().open){work().help=true;save()}}
+function warn(text){$('#notice').textContent=text;present($('#notice'))}
 function run(){
- let x=work();if(!x.v[0]?.trim())return $('#notice').textContent='先写一段代码。'
- x.ran=true;save();$('#testLog').innerHTML=report(cur(),x.v[0]);$('#testLog').scrollIntoView({block:'nearest'})
+ let x=work();if(!x.v[0]?.trim())return warn('先写一段代码。')
+ x.ran=true;save();$('#testLog').innerHTML=report(cur(),x.v[0]);present($('#testLog'))
 }
 function logTry(q,x,ok,solo){
+ pauseClock()
  const v=q.code&&x.v[0]?runCode(x.v[0],q):null
  const passed=v?.rows?.filter((a,i)=>!a.error&&a.out===(q.tests[i].out>>>0)).length??(q.code?0:null)
- enqueue('attempt',{qid:q.id,choice:x.pick??null,answer:Array.from(x.v,t=>t??''),ticks:(x.ticks||[]).map(Boolean),ok:!!ok,solo:!!solo,help:!!x.help,skip:!!x.skip,seconds:Math.max(0,Math.round((Date.now()-(x.start||Date.now()))/1000)),mode:x.skip?'reveal':q.code?'code':q.points?'self':'auto',passed})
+ enqueue('attempt',{qid:q.id,choice:x.pick??null,answer:Array.from(x.v,t=>t??''),ticks:(x.ticks||[]).map(Boolean),ok:!!ok,solo:!!solo,help:!!x.help,skip:!!x.skip,seconds:Math.round((x.elapsed||0)/1000),mode:x.skip?'reveal':q.code?'code':q.points?'self':'auto',passed})
 }
 function commit(ok){
  let a=st.round,q=cur();if(a.results[a.i])return
- const x=work(),solo=!!(ok&&!x.help&&!x.skip),last=st.log[q.id],level=solo?Math.min(4,(last?.level||0)+1):0
- let due=new Date()
- if(level){due.setDate(due.getDate()+[0,1,2,4,7][level]);due.setHours(0,0,0,0)}else due.setMinutes(due.getMinutes()+10)
- st.log[q.id]={level,due:+due,redo:!solo,n:(last?.n||0)+1,last:Date.now(),answer:x.v,ticks:x.ticks}
+ const x=work(),solo=!!(ok&&!x.help&&!x.skip)
  logTry(q,x,ok,solo)
  a.results[a.i]={...x,solo,ok};delete st.draft[q.id];resume()
 }
@@ -377,10 +412,10 @@ function submit(){
  if(j>=0){$('#notice').textContent='还有空没填。';$('#blank'+j).focus();return}
  return commit(q.fields.every((b,i)=>fieldOK(x.v[i],b)))
  }
- if(!x.v[0]?.trim()){$('#notice').textContent='先写下你的回答，或选择查看参考解。';$('#bText').focus();return}
+ if(!x.v[0]?.trim()){$('#bText').focus();warn('先写下你的回答，或选择查看参考解。');return}
  if(q.type==='asm'){
    let v=runCode(x.v[0],q)
-   if(!v.pass){logTry(q,x,false,false);x.help=true;let prev=st.log[key()];st.log[key()]={level:0,due:Date.now()+600000,redo:true,n:(prev?.n||0)+1,last:Date.now(),answer:x.v.slice()};run();$('#notice').textContent='尚未通过。可以继续修改，或点参考解与自评。';return}
+   if(!v.pass){logTry(q,x,false,false);x.elapsed=0;track(x);x.help=true;run();warn('尚未通过。可以继续修改，或点参考解与自评。');return}
    x.ran=true;return commit(true)
  }
  x.open=true;resume()
@@ -403,5 +438,5 @@ function more(){
  else{let i=a.indexOf(last.at(-1));if(i>=0&&i<a.length-1)a=a.slice(i+1)}
  launch(a.slice(0,f.n))
 }
-return {previous,home,filter,set,search,start,resume,info,tools,input,enter,fav,hint,reading,help,run,choose,reveal,submit,tick,self,next,retry,more}
+return {leave,previous,home,filter,set,search,start,resume,info,tools,input,enter,fav,hint,reading,help,run,choose,reveal,submit,tick,self,next,retry,more}
 })()

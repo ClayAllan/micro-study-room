@@ -5,7 +5,7 @@ function connect(){
    sessionStorage.removeItem('micro.new')
    pairMenu(true)
   }
- }else status('本机 · 配对')
+ }else status(persistent?'本机 · 配对':'未保存',!persistent)
 }
 function setError(s){
  const el=$('#pairMsg')

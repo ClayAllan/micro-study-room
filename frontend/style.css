@@ -4,7 +4,7 @@ body{margin:0}
 /* Streamlit sets scrolling=no on the component frame. Scroll inside it. */
 #roomScroll{height:100vh;height:100dvh;overflow:auto;overscroll-behavior-y:contain}
 #roomScroll:focus-visible{outline:2px solid var(--green);outline-offset:-2px}
-dialog{overflow:auto;overscroll-behavior:contain}
+dialog{overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
 header{background:#fffef9;border-bottom:1px solid var(--line)}
 nav,main{width:min(896px,93%);margin:auto}nav,.top,.row,.hero,.heroStats,.tabs{display:flex;align-items:center;justify-content:space-between;gap:12px}nav{height:74px;gap:34px}.row{justify-content:flex-start;flex-wrap:wrap}
 button,input,select,textarea{font:inherit;color:inherit;border:1px solid #cbd2c6;background:white;border-radius:10px;padding:.55rem .95rem;max-width:100%}
@@ -27,6 +27,40 @@ small,.fine,.memo{color:var(--sub);font-size:.91rem}.bad,#message:not(:empty){co
 details{margin:13px 0}summary{color:#375d47;font-weight:550;padding:4px 0}a{color:#39684a}dialog{margin:auto;width:min(94%,620px);color:inherit;max-height:85dvh}.invite{border-top:1px solid var(--line);margin-top:16px}#inviteOut,#pairIn,#pairOut{margin:6px 0 12px}#pairMsg:not(:empty),#importStatus:not(:empty){color:var(--rust);font-size:.94rem}
 #dock h2{font-size:1.25rem;margin-top:2px}#dock h3{font-size:1.02rem;margin-top:1.1rem}
 #dock .row{justify-content:flex-start;flex-wrap:wrap;gap:8px}
-dialog::backdrop{background:#15291db0}.close{float:right;padding:4px 12px}.work h3{font-size:1.1rem}.chapter{display:grid;grid-template-columns:1fr 1.2fr 6em;gap:12px;align-items:center;padding:9px 0;font-size:.95rem}.chapter .meter{margin:0;height:9px}.chapter span:last-child{text-align:right}.log{overflow-wrap:anywhere;border-top:1px solid var(--line);padding:10px 0}.log button{padding:5px 10px}
+dialog::backdrop{background:#15291db0}.close{float:right;padding:6px 12px;min-height:42px}.work h3{font-size:1.1rem}.chapter{display:grid;grid-template-columns:1fr 1.2fr 6em;gap:12px;align-items:center;padding:9px 0;font-size:.95rem}.chapter .meter{margin:0;height:9px}.chapter span:last-child{text-align:right}.log{overflow-wrap:anywhere;border-top:1px solid var(--line);padding:10px 0}.log button{padding:5px 10px}
 @media(max-width:650px){nav{height:60px;gap:3px}.brand{font-size:1.08rem;gap:4px;padding:0}.brand svg{width:23px}.tabs{margin:auto;gap:0}.tabs button{padding:15px 6px 12px;font-size:.93rem}#sync{font-size:.84rem;padding:5px 7px}#sync:before{width:6px;height:6px;margin-right:4px}.hero{margin-bottom:18px;min-height:0}.hero h1{font-size:1.9rem;margin:10px 0 15px}.desk{position:absolute;right:0;top:2px;width:39%}.heroStats{gap:4px}.heroStats b{font-size:1.32rem}.heroStats button{font-size:.88rem}.heroStats button+button{padding-left:9px}.meter{max-width:none;margin-top:12px}.fine{font-size:.88rem}.studio .fine:last-child{flex-wrap:wrap}.studio .plain{font-size:.91rem}.top{gap:5px}.studio .bankFilters select{font-size:1rem}.chapter{grid-template-columns:1.6fr 1fr 4.7em;gap:6px;font-size:.9rem}button{padding:.58rem .73rem}.studio .go{font-size:.96rem}.studio .opt{font-size:1rem}#bText[rows]{font-size:16px}.studio .row{gap:8px}#focus .top.fine button{padding:5px}.work{border-radius:13px}}
-@media(max-width:365px){.brand svg{display:none}#sync:before{display:none}.heroStats button{padding-right:3px}.tabs button{padding-inline:4px}}
+@media(max-width:374px){.brand svg{display:none}#sync:before{display:none}.heroStats button{padding-right:3px}.tabs button{padding-inline:4px}}
+/* Keep three-digit totals readable and controls reachable on small screens. */
+.heroStats button,nav button{white-space:nowrap}
+.heroStats button{min-height:42px}
+.chapter button.plain{text-align:left;line-height:1.4;min-height:44px}
+@media(max-width:850px){
+ .intro{min-width:0}
+ .hero h1{font-size:clamp(1.5rem,6.9vw,1.9rem)}
+ .heroStats{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:0;max-width:405px}
+ .heroStats button,.heroStats button+button{flex-wrap:wrap;align-content:center;justify-content:center;align-items:baseline;gap:0 4px;padding:0 3px;font-size:.86rem}
+ .heroStats button b{font-size:1.28rem}
+ .heroStats button span{width:100%;line-height:1.5}
+ .hero .desk{pointer-events:none}
+}
+@media(max-width:650px){
+ .hero .desk{top:0;right:0;width:34%;max-width:150px}
+ .hero h1{margin:10px 0 18px}
+ .meter{margin-top:8px}
+ nav .brand,nav #sync,summary,.studio .plain,.checkLine{min-height:40px}
+ .chapter{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) auto}
+ .chapter span:last-child{min-width:3.6em;white-space:nowrap}
+ .chapter .meter{margin:0}
+}
+@media(max-width:390px){
+ nav .brand{font-size:1rem}
+ nav #sync{font-size:.8rem;padding:4px 6px}
+ .tabs button{font-size:.88rem;min-width:38px}
+ .hero .desk{width:31%}
+}
+@media(max-width:340px){
+ nav{width:96%}
+ nav .brand{font-size:.96rem}
+ .hero .desk{width:28%}
+ .hero h1{font-size:1.4rem}
+}
