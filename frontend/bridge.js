@@ -1,5 +1,7 @@
 'use strict'
-let bank,desk,initialKey,ready=false
+let bank,desk,initialKey,allowPeers,peer=null,ready=false,invitation=''
+const authName='micro.study.personal.v3'
+let access=''
 const pendingCalls=new Map()
 let tail=Promise.resolve()
 function send(type,data={}){
@@ -23,7 +25,7 @@ function rpc(op,payload,key){
 function load(file){
  return new Promise((resolve,reject)=>{
   const el=document.createElement('script')
-  el.src=file;el.onload=resolve;el.onerror=reject;document.body.appendChild(el)
+  el.src=file+'?v=2';el.onload=resolve;el.onerror=reject;document.body.appendChild(el)
  })
 }
 window.addEventListener('message',async e=>{
@@ -34,6 +36,13 @@ window.addEventListener('message',async e=>{
  ready=true;bank=args.bank;desk=args.desk;initialKey=args.initial_key
  send('setFrameHeight',{height:Math.max(540,window.innerHeight)})
  try{
+  allowPeers=args.allow_peers
+  if(allowPeers&&/^[0-9a-f]{32}$/.test(args.invite))invitation=args.invite
+  await load('peers.js')
+  try{access=localStorage.getItem(authName)||''}catch{}
+  if(initialKey){access=initialKey;try{localStorage.setItem(authName,access)}catch{}}
+  if(peers.valid(access)&&allowPeers)peer=await peers.derive(access)
+  else if(!/^[a-zA-Z0-9_-]{32}$/.test(access))access=''
   for(const x of ['client.js','pair.js','studio.js'])await load(x)
   Studio.home()
   connect()

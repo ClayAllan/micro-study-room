@@ -2,11 +2,7 @@
 const $=s=>document.querySelector(s),dock=$('#dock'),fs={}
 const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const ic=()=>'',hex=(n,len=2)=>n.toString(16).toUpperCase().padStart(len,'0')
-const authName='micro.study.personal.v3'
-let access=''
-try{access=localStorage.getItem(authName)||''}catch{}
-if(initialKey){access=initialKey;try{localStorage.setItem(authName,access)}catch{}}
-const schema=access?'micro.study.cloud.v2':'micro.study.local.v2',questions=new Map(bank.map(q=>[q.id,q]))
+const schema=peer?'micro.study.friend.v1.'+peer.namespace:access?'micro.study.cloud.v2':'micro.study.local.v2',questions=new Map(bank.map(q=>[q.id,q]))
 const chapters=['','概论与信息表示','ARM 微处理器','ARM 指令系统','汇编程序设计','存储器','总线技术','中断与异常','I/O 接口']
 const uuid=()=>crypto.randomUUID(),statusBtn=$('#sync')
 let saved={},persistent=true
@@ -39,7 +35,19 @@ function enqueue(kind,data){
    event.seq=++cursor;historyRows.push(event)
  }
 }
+let waitingSince=0,retryAt=0
+function schedulePeers(){
+ if(!waitingSince)waitingSince=Date.now()
+ clearTimeout(timer)
+ timer=setTimeout(sync,Math.max(retryAt-Date.now(),Math.min(2300,7000-(Date.now()-waitingSince))))
+}
 function save(){
+ if(stale)return
+ if(peer){
+  remember()
+  if(pending.length){status('待同步',true);schedulePeers()}
+  return
+ }
  if(!access){remember();status('本机 · 配对');return}
  let shot=JSON.stringify(takeSnapshot())
  if(shot!==lastShot){revision++;lastShot=shot}
@@ -73,15 +81,18 @@ function pickRemote(i){
 async function sync(){
  if(!access){status('本机 · 配对');return}
  if(stale)return
+ if(Date.now()<retryAt){clearTimeout(timer);timer=setTimeout(sync,retryAt-Date.now()+100);return}
  if(running){again=true;return}
+ waitingSince=0
  running=true;clearTimeout(timer);status('同步中')
- const batch=pending.slice(0,16),rev=revision,shot=rev!==acked?JSON.parse(lastShot):undefined
+ const batch=pending.slice(0,peer?6:16),rev=revision,shot=rev!==acked?JSON.parse(lastShot):undefined
  try{
-  const data=await rpc('sync',{device,revision:rev,shot,events:batch,since:cursor},access)
+  const data=peer?await peer.sync(cursor,batch):await rpc('sync',{device,revision:rev,shot,events:batch,since:cursor},access)
   if(data.denied){status('重新配对',true);note('配对码已失效，请点右上角重新连接。未提交的记录仍留在本机。');return}
   let {events,others,more,accepted}=data
   if(stale)return
-  if(accepted!=null&&accepted>rev){stale=true;note('同一浏览器有更新的进度，请刷新后继续。');status('请刷新',true);return}
+  if(accepted!=null&&accepted>rev){pauseStale();return}
+  if(!Array.isArray(events)||!Array.isArray(others))throw Error('invalid')
   if(shot!==undefined)acked=rev
   pending.splice(0,batch.length)
   for(let e of events){
@@ -96,7 +107,7 @@ async function sync(){
   if(more||pending.length||acked!==revision){again=true;status('同步中')}
   else status('已同步')
   if(persistent)note('')
-  if((first||events.length)&&fs.view==='studio'&&$('#bList')&&!$('#bSearch')?.matches(':focus')&&!$('#bList details[open]'))Studio.home()
+  if((first||events.length)&&fs.view==='studio'&&$('#bList')&&!$('#bSearch')?.matches(':focus')&&(!$('#bList details[open]')||store.filter.scope!=='all'))Studio.home()
   if(events.length&&fs.view==='history')historyPage()
   if(fs.view==='round'&&$('#bFav')){
    let yes=!!store.fav[store.round.ids[store.round.i]]
@@ -104,21 +115,41 @@ async function sync(){
   }
   first=false;setRemote()
  }catch(err){
+  if(peer&&err.retry){
+   status('等待同步',true)
+   note('同步繁忙，'+err.retry+' 秒后自动重试。请先保留本机记录。')
+   retryAt=Date.now()+err.retry*1000
+   clearTimeout(timer);timer=setTimeout(sync,err.retry*1000+100);return
+  }
+  if(peer&&['full','size'].includes(err.message)){
+   status('容量不足',true);note('存档已达上限，新记录暂留本机。请在学情页导出备份。');return
+  }
   status(persistent?'已存本机':'重试同步',true)
   note((persistent?'暂未同步，已保存在本机。':'同步和本机保存均未成功，请勿退出。')+'网站可访问后会自动重试。')
  }finally{running=false;if(again){again=false;setTimeout(sync,80)}}
 }
+function pauseStale(){
+ stale=true;clearTimeout(timer)
+ status('请刷新',true)
+ const draft=Array.from(document.querySelectorAll('#focus textarea,#focus .blanks input'),e=>e.value).join('\n')
+ $('#focus').inert=true
+ if(dock.open)dock.close()
+ modal('已在其他标签页练习', '<p>此页已暂停，请在最近使用的标签页继续。</p>'+(draft?'<label>刷新前可复制此页草稿<textarea readonly rows="4">'+esc(draft)+'</textarea></label>':'')+'<button class="go" onclick="refreshSession()">刷新进度</button>')
+}
 function refreshSession(){location.reload()}
+document.addEventListener('click',e=>{
+ if(stale&&!dock.contains(e.target)){e.preventDefault();e.stopImmediatePropagation();pauseStale()}
+},true)
 function manualSync(){dock.close();if(stale)refreshSession();else sync()}
-window.addEventListener('storage',e=>{if(e.key===authName){location.reload();return}if(e.key===schema&&e.newValue){
+window.addEventListener('storage',e=>{if(e.key===authName||e.key===null||e.key===schema&&e.newValue===null){stale=true;clearTimeout(timer);location.reload();return}if(e.key===schema&&e.newValue){
  const incoming=JSON.parse(e.newValue)
- if(incoming.revision===revision&&incoming.cursor===cursor&&!incoming.pending?.length)return
- if(!pending.length&&revision===acked&&document.hidden){stale=true;return}
- stale=true;status('请刷新',true);note('另一标签页已保存新进度。请保留本页草稿，刷新后继续。')
+ if(incoming.revision===revision&&incoming.cursor===cursor&&!incoming.pending?.length&&JSON.stringify(incoming.st?.round)===JSON.stringify(store.round)&&JSON.stringify(incoming.st?.draft)===JSON.stringify(store.draft))return
+ if(!pending.length&&revision===acked&&document.hidden){stale=true;clearTimeout(timer);return}
+ pauseStale()
 }})
 window.addEventListener('online',sync)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&stale&&!pending.length&&revision===acked)refreshSession();else if(!document.hidden||pending.length||revision!==acked)sync()})
-setInterval(()=>{if(!document.hidden)sync()},30000)
+setInterval(()=>{if(!document.hidden&&access)sync()},peer?55000:30000)
 function mount(body,view){
  $('#focus').innerHTML=body
  for(let b of document.querySelectorAll('.tabs button'))b.classList.toggle('active',b.id===(view==='history'?'history':store.filter.scope==='wrong'?'errors':'practice'))
@@ -143,13 +174,24 @@ function historyPage(){
  let ans=q.options?(q.options[e.choice]||'未选择'):e.answer.join('　')
  return `<details class="log"><summary>${e.qid}　${e.solo?'独立通过':e.skip?'看过解析':e.ok?'有提示':'待重练'}　<small>${stamp(e.at)}</small></summary><p class="ans">${esc(q.stem.replace(/<\/?(?:code|sub|sup|strong)>/g,''))}</p><b>当时的作答</b><pre>${esc(ans||'未作答')}</pre><button onclick="retryId('${e.qid}')">重新做一遍</button></details>`
  }).join('')
- mount(`<div class="studio"><div class="eyebrow"><i></i>学习记录</div><h1>已经练过 ${done} 道题</h1><p>累计提交 ${total} 次。下表按各题最近一次表现统计，显示独立通过数 / 已练题数。</p><section class="work">${rows}</section><div class="row"><button class="go" onclick="Studio.filter('all',0,'wrong')">重练错题</button><button onclick="Studio.filter('all',0,'fav')">我的收藏</button><button onclick="Studio.filter('all',0,'due')">到期复习</button></div><section class="work"><h2>最近作答</h2>${recent||'<p>还没有作答记录。先选三道题试试。</p>'}</section><details><summary>复习数据与 GPT</summary><p>这里显示最近 40 次记录。简答按要点自评，代码通过样例不代表所有输入都正确。</p><p>${access?'作答写入个人私有 GitHub，复习摘要约每两小时更新。请 GPT 读取 ClayAllan/micro-study 的 COACH.md 和 progress/summary.md，分析薄弱点，再给一道不带答案的变式。':'未配对时，进度只保存在当前浏览器中，可导出最近 1800 条作答交给 GPT 分析。'}</p><button onclick="downloadLog()">导出已提交记录</button></details></div>`,'history')
+ mount(`<div class="studio"><div class="eyebrow"><i></i>学习记录</div><h1>已经练过 ${done} 道题</h1><p>累计提交 ${total} 次。下表按各题最近一次表现统计，显示独立通过数 / 已练题数。</p><section class="work">${rows}</section><div class="row"><button class="go" onclick="Studio.filter('all',0,'wrong')">重练错题</button><button onclick="Studio.filter('all',0,'fav')">我的收藏</button><button onclick="Studio.filter('all',0,'due')">到期复习</button></div><section class="work"><h2>最近作答</h2>${recent||'<p>还没有作答记录。先选三道题试试。</p>'}</section><details><summary>复习数据与 GPT</summary><p>这里显示最近 40 次记录。简答按要点自评，代码通过样例不代表所有输入都正确。</p><p>${peer?'作答和收藏在浏览器加密后同步。导出文件是可读明细，含你提交的内容，请自行保管。':access?'作答写入个人私有 GitHub，复习摘要约每两小时更新。请 GPT 读取 ClayAllan/micro-study 的 COACH.md 和 progress/summary.md，分析薄弱点，再给一道不带答案的变式。':'未配对时，进度只保存在当前浏览器中，可导出最近 1800 条作答交给 GPT 分析。'}</p><button onclick="downloadLog()">导出已提交记录</button></details></div>`,'history')
 }
 async function downloadLog(){
  try{
  let after=0,all=[]
  if(!access)all=historyRows.slice(-1800)
- while(access){
+ if(peer){
+  let more=true
+  while(more){
+   const r=await peer.call('export',{after})
+   if(!Array.isArray(r.events)||r.more&&!r.events.length)throw Error()
+   all.push(...r.events.filter(e=>e.kind==='attempt'))
+   after=r.events.at(-1)?.seq??after;more=r.more
+  }
+  const ids=new Set(all.map(e=>e.id))
+  all.push(...pending.filter(e=>e.kind==='attempt'&&!ids.has(e.id)))
+ }
+ while(access&&!peer){
  let batch=await rpc('export',{after},access)
  if(!Array.isArray(batch))throw Error()
  all.push(...batch)
